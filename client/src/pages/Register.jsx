@@ -44,7 +44,14 @@ function Register() {
       return;
     }
 
-    const newUser = { username, website: password, name, email, phone, website };
+   const newUser = {
+  username,
+  password,
+  name,
+  email,
+  phone,
+  website
+};
 
     const res = await fetch('http://localhost:3001/users', {
       method: 'POST',

@@ -15,7 +15,7 @@ function Login() {
       const res = await fetch(`http://localhost:3001/users?username=${username}`);
       const users = await res.json();
 
-      if (users.length === 0 || users[0].website !== password) {
+      if (users.length === 0 || users[0].password !== password) {
         setError('שם משתמש או סיסמה שגויים');
         return;
       }
