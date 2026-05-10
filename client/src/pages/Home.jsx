@@ -1,120 +1,101 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
-function Home() {
+function initials(name) {
+  if (!name) return '?';
+  return name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+}
+
+export default function Home() {
   const user = JSON.parse(localStorage.getItem('loggedUser'));
   const [showInfo, setShowInfo] = useState(false);
 
-  // אם אין משתמש → חזרה ל־login
-  if (!user) {
-    return <Navigate to="/login" />;
+  if (!user) return <Navigate to="/login" />;
+
+  function handleLogout() {
+    localStorage.removeItem('loggedUser');
+    window.location.href = '/login';
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('loggedUser');
-    window.location.href = '/login'; // רענון מלא
-  };
+  const av = initials(user.name);
 
   return (
-    <div>
-      <header
-        style={{
-          background: '#333',
-          color: 'white',
-          padding: '10px 20px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}
-      >
-        <h2>שלום, {user.name}</h2>
-
-        <nav style={{ display: 'flex', gap: '10px' }}>
-          <button onClick={() => setShowInfo(true)}>Info</button>
-
+    <div className="app-shell">
+      {/* Sticky top nav */}
+      <div className="topbar">
+        <h1>SocialHub</h1>
+        <div className="nav-actions">
+          <button className="btn ghost" onClick={() => setShowInfo(true)}>
+            Info
+          </button>
           <Link to={`/users/${user.id}/todos`}>
-            <button>Todos</button>
+            <button className="btn ghost">Todos</button>
           </Link>
-
           <Link to={`/users/${user.id}/posts`}>
-            <button>Posts</button>
+            <button className="btn ghost">Posts</button>
           </Link>
-
           <Link to={`/users/${user.id}/albums`}>
-            <button>Albums</button>
+            <button className="btn ghost">Albums</button>
           </Link>
-
-          <button
-            onClick={handleLogout}
-            style={{ background: 'red', color: 'white' }}
-          >
+          <button className="btn danger" onClick={handleLogout}>
             Logout
           </button>
-        </nav>
-      </header>
+        </div>
+      </div>
 
-      <main style={{ padding: '20px' }}>
-        <h3>ברוך הבא למערכת!</h3>
-        <p>בחר אחת מהאפשרויות בתפריט למעלה.</p>
-      </main>
+      {/* Profile hero */}
+      <div className="hero-card">
+        <div className="avatar-lg">{av}</div>
+        <p className="eyebrow" style={{ marginTop: 16 }}>Your dashboard</p>
+        <h2>Hello, {user.name}!</h2>
+        <p className="muted">@{user.username} · {user.email}</p>
+      </div>
 
+      {/* Feature cards */}
+      <div className="dashboard-grid">
+        <Link to={`/users/${user.id}/todos`}>
+          <div className="feature-card">
+            <span>✓</span>
+            <h3>Todos</h3>
+            <p className="muted">Track and manage your tasks</p>
+          </div>
+        </Link>
+        <Link to={`/users/${user.id}/posts`}>
+          <div className="feature-card">
+            <span>✍</span>
+            <h3>Posts</h3>
+            <p className="muted">Share your thoughts with the world</p>
+          </div>
+        </Link>
+        <Link to={`/users/${user.id}/albums`}>
+          <div className="feature-card">
+            <span>🖼</span>
+            <h3>Albums</h3>
+            <p className="muted">Browse and manage your photos</p>
+          </div>
+        </Link>
+      </div>
+
+      {/* Info modal */}
       {showInfo && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            background: 'rgba(0,0,0,0.5)',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center'
-          }}
-        >
-          <div
-            style={{
-              background: 'white',
-              padding: '30px',
-              borderRadius: '10px',
-              minWidth: '300px',
-              position: 'relative'
-            }}
-          >
-            <button
-              onClick={() => setShowInfo(false)}
-              style={{
-                position: 'absolute',
-                top: '10px',
-                right: '10px',
-                border: 'none',
-                background: 'none',
-                fontSize: '18px',
-                cursor: 'pointer'
-              }}
-            >
+        <div className="modal-backdrop" onClick={() => setShowInfo(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setShowInfo(false)}>
               ✕
             </button>
-
-            <h2>פרטים אישיים</h2>
-            <p><strong>שם:</strong> {user.name}</p>
-            <p><strong>Username:</strong> {user.username}</p>
-            <p><strong>אימייל:</strong> {user.email}</p>
-            <p><strong>טלפון:</strong> {user.phone}</p>
-            <p><strong>אתר:</strong> {user.website}</p>
-
-            {user.address && (
-              <p><strong>עיר:</strong> {user.address.city}</p>
-            )}
-
-            {user.company && (
-              <p><strong>חברה:</strong> {user.company.name}</p>
-            )}
+            <div className="avatar-lg" style={{ marginBottom: 12 }}>{av}</div>
+            <h2 style={{ margin: '0 0 4px' }}>{user.name}</h2>
+            <p className="muted" style={{ margin: '0 0 16px' }}>@{user.username}</p>
+            <div className="info-list">
+              <p><strong>Email:</strong> {user.email}</p>
+              {user.phone && <p><strong>Phone:</strong> {user.phone}</p>}
+              {user.website && <p><strong>Website:</strong> {user.website}</p>}
+              {user.address?.city && <p><strong>City:</strong> {user.address.city}</p>}
+              {user.company?.name && <p><strong>Company:</strong> {user.company.name}</p>}
+            </div>
           </div>
         </div>
       )}
     </div>
   );
 }
-
-export default Home;

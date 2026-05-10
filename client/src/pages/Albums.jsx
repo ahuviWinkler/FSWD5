@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Navigate } from 'react-router-dom';
+import * as api from '../services/api';
 
-function Albums() {
+export default function Albums() {
   const { userId } = useParams();
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('loggedUser'));
@@ -15,198 +16,196 @@ function Albums() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const visibleAlbums = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    if (!term) return albums;
-
-    return albums.filter((album) => {
-      if (searchField === 'id') return String(album.id).includes(term);
-      return album.title.toLowerCase().includes(term);
-    });
-  }, [albums, searchField, searchTerm]);
-
   useEffect(() => {
-    async function fetchAlbums() {
-      try {
-        setLoading(true);
-        setError('');
-
-        const res = await fetch(`http://localhost:3001/albums?userId=${userId}`);
-        if (!res.ok) throw new Error();
-
-        const data = await res.json();
-        setAlbums(data);
-      } catch {
-        setError('שגיאה בטעינת האלבומים');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchAlbums();
+    setLoading(true);
+    setError('');
+    api
+      .getAlbumsByUser(userId)
+      .then((data) => setAlbums(data))
+      .catch(() => setError('Failed to load albums.'))
+      .finally(() => setLoading(false));
   }, [userId]);
 
+  // Hooks must all come before conditional returns
+  const visible = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return albums;
+    return albums.filter((a) =>
+      searchField === 'id'
+        ? String(a.id).includes(term)
+        : a.title.toLowerCase().includes(term)
+    );
+  }, [albums, searchField, searchTerm]);
+
   if (!user) return <Navigate to="/login" />;
+  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
-  if (String(user.id) !== String(userId)) {
-    return <Navigate to="/home" />;
-  }
-
-  async function handleAddAlbum(e) {
+  async function handleAdd(e) {
     e.preventDefault();
-
     if (!newTitle.trim()) {
-      setError('יש להזין שם אלבום');
+      setError('Album title is required.');
       return;
     }
-
     try {
-      const newAlbum = {
-        userId: isNaN(Number(userId)) ? userId : Number(userId),
-        title: newTitle.trim()
-      };
-
-      const res = await fetch('http://localhost:3001/albums', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newAlbum)
+      const numId = Number(userId);
+      const saved = await api.createAlbum({
+        userId: isNaN(numId) ? userId : numId,
+        title: newTitle.trim(),
       });
-
-      if (!res.ok) throw new Error();
-
-      const savedAlbum = await res.json();
-      setAlbums([...albums, savedAlbum]);
+      setAlbums([...albums, saved]);
       setNewTitle('');
       setError('');
     } catch {
-      setError('שגיאה בהוספת אלבום');
+      setError('Failed to create album.');
     }
   }
 
-  async function handleDeleteAlbum(id) {
+  async function handleDelete(id) {
     try {
-      const res = await fetch(`http://localhost:3001/albums/${id}`, {
-        method: 'DELETE'
-      });
-
-      if (!res.ok) throw new Error();
-
-      setAlbums(albums.filter((album) => album.id !== id));
+      await api.deleteAlbum(id);
+      setAlbums(albums.filter((a) => a.id !== id));
     } catch {
-      setError('שגיאה במחיקת אלבום');
+      setError('Failed to delete album.');
     }
-  }
-
-  function startEdit(album) {
-    setEditingId(album.id);
-    setEditTitle(album.title);
   }
 
   async function handleSaveEdit(album) {
     if (!editTitle.trim()) {
-      setError('שם אלבום לא יכול להיות ריק');
+      setError('Album title cannot be empty.');
       return;
     }
-
     try {
-      const updatedAlbum = { ...album, title: editTitle.trim() };
-
-      const res = await fetch(`http://localhost:3001/albums/${album.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedAlbum)
+      const updated = await api.updateAlbum(album.id, {
+        ...album,
+        title: editTitle.trim(),
       });
-
-      if (!res.ok) throw new Error();
-
-      const saved = await res.json();
-      setAlbums(albums.map((a) => (a.id === saved.id ? saved : a)));
+      setAlbums(albums.map((a) => (a.id === updated.id ? updated : a)));
       setEditingId(null);
-      setEditTitle('');
       setError('');
     } catch {
-      setError('שגיאה בעדכון אלבום');
+      setError('Failed to update album.');
     }
   }
 
   return (
-    <main style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-      <button onClick={() => navigate('/home')}>← Back Home</button>
-      <h1>{user.name}'s Albums</h1>
+    <div className="app-shell">
+      {/* Header */}
+      <div className="topbar">
+        <div className="actions">
+          <button className="btn ghost" onClick={() => navigate('/home')}>
+            ← Home
+          </button>
+          <h1 style={{ margin: 0 }}>{user.name}'s Albums</h1>
+        </div>
+        <span className="muted" style={{ fontSize: 14 }}>
+          {albums.length} album{albums.length !== 1 ? 's' : ''}
+        </span>
+      </div>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && <p className="error" style={{ margin: '12px 0' }}>{error}</p>}
 
-      <section style={{ marginTop: '20px' }}>
-        <select value={searchField} onChange={(e) => setSearchField(e.target.value)}>
+      {/* Toolbar: search + create */}
+      <div className="toolbar card" style={{ marginTop: 16 }}>
+        <select
+          value={searchField}
+          onChange={(e) => setSearchField(e.target.value)}
+        >
+          <option value="title">Search by title</option>
           <option value="id">Search by ID</option>
-          <option value="title">Search by Title</option>
         </select>
-
         <input
-          placeholder="Search album..."
+          placeholder="Search albums…"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          style={{ marginLeft: '8px' }}
         />
-      </section>
+        <form
+          onSubmit={handleAdd}
+          style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}
+        >
+          <input
+            placeholder="New album title…"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            style={{ minWidth: 180 }}
+          />
+          <button className="btn primary" type="submit">
+            Create
+          </button>
+        </form>
+      </div>
 
-      <form onSubmit={handleAddAlbum} style={{ marginTop: '20px' }}>
-        <h3>Add Album</h3>
-
-        <input
-          placeholder="New album title"
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-        />
-
-        <button type="submit" style={{ marginLeft: '8px' }}>Add Album</button>
-      </form>
-
+      {/* Album grid */}
       {loading ? (
-        <p>Loading albums...</p>
+        <p className="empty">Loading albums…</p>
       ) : (
-        <section style={{ marginTop: '20px' }}>
-          {visibleAlbums.map((album) => (
-            <div key={album.id} style={{ border: '1px solid #ccc', padding: '12px', marginBottom: '10px' }}>
-              <strong>#{album.id}</strong>
-
+        <div className="album-grid">
+          {visible.map((album) => (
+            <div key={album.id} className="album-card">
               {editingId === album.id ? (
-                <div>
-                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
-                  <button onClick={() => handleSaveEdit(album)}>Save</button>
-                  <button onClick={() => setEditingId(null)}>Cancel</button>
+                <div className="form compact">
+                  <input
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                  />
+                  <div className="actions">
+                    <button
+                      className="btn primary small"
+                      onClick={() => handleSaveEdit(album)}
+                    >
+                      Save
+                    </button>
+                    <button
+                      className="btn ghost small"
+                      onClick={() => setEditingId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>
-                  <span style={{ marginLeft: '10px' }}>{album.title}</span>
-
-                  <button
-                    onClick={() => navigate(`/users/${user.id}/albums/${album.id}/photos`)}
-                    style={{ marginLeft: '10px' }}
-                  >
-                    Open Photos
-                  </button>
-
-                  <button onClick={() => startEdit(album)} style={{ marginLeft: '10px' }}>
-                    Edit
-                  </button>
-
-                  <button
-                    onClick={() => handleDeleteAlbum(album.id)}
-                    style={{ marginLeft: '10px', background: 'red', color: 'white' }}
-                  >
-                    Delete
-                  </button>
+                  <span className="id-badge">#{album.id}</span>
+                  <h3 style={{ margin: '10px 0 8px', lineHeight: 1.35 }}>
+                    {album.title}
+                  </h3>
+                  <div className="actions" style={{ marginTop: 12 }}>
+                    <button
+                      className="btn primary small"
+                      onClick={() =>
+                        navigate(
+                          `/users/${user.id}/albums/${album.id}/photos`
+                        )
+                      }
+                    >
+                      Open Photos
+                    </button>
+                    <button
+                      className="btn ghost small"
+                      onClick={() => {
+                        setEditingId(album.id);
+                        setEditTitle(album.title);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="btn danger small"
+                      onClick={() => handleDelete(album.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </>
               )}
             </div>
           ))}
-
-          {visibleAlbums.length === 0 && <p>No albums found.</p>}
-        </section>
+          {visible.length === 0 && (
+            <p className="empty" style={{ gridColumn: '1 / -1' }}>
+              No albums found.
+            </p>
+          )}
+        </div>
       )}
-    </main>
+    </div>
   );
 }
-
-export default Albums;
