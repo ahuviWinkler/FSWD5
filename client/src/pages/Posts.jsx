@@ -52,8 +52,9 @@ export default function Posts() {
       return;
     }
     try {
+      const numId = Number(userId);
       const created = await api.createPost({
-        userId: Number(userId),
+        userId: isNaN(numId) ? userId : numId,
         title: newTitle.trim(),
         body: newBody.trim(),
       });

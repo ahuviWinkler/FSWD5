@@ -53,8 +53,9 @@ export default function Todos() {
     e.preventDefault();
     if (!newTitle.trim()) return;
     try {
+      const numId = Number(userId);
       const saved = await api.createTodo({
-        userId: Number(userId),
+        userId: isNaN(numId) ? userId : numId,
         title: newTitle.trim(),
         completed: false,
       });

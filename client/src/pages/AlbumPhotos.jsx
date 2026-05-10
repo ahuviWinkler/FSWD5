@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, Navigate } from 'react-router-dom';
 import * as api from '../services/api';
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function AlbumPhotos() {
   const { userId, albumId } = useParams();
@@ -11,11 +20,13 @@ export default function AlbumPhotos() {
   const [visibleCount, setVisibleCount] = useState(6);
   const [newTitle, setNewTitle] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [preview, setPreview] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editUrl, setEditUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     setLoading(true);
@@ -27,7 +38,6 @@ export default function AlbumPhotos() {
       .finally(() => setLoading(false));
   }, [albumId]);
 
-  // Hooks must all come before conditional returns
   const visible = useMemo(
     () => photos.slice(0, visibleCount),
     [photos, visibleCount]
@@ -36,15 +46,34 @@ export default function AlbumPhotos() {
   if (!user) return <Navigate to="/login" />;
   if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
+  async function handleFileChange(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setNewUrl(dataUrl);
+      setPreview(dataUrl);
+    } catch {
+      setError('Failed to read image file.');
+    }
+  }
+
+  function clearFile() {
+    setNewUrl('');
+    setPreview('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
   async function handleAdd(e) {
     e.preventDefault();
     if (!newTitle.trim() || !newUrl.trim()) {
-      setError('Title and URL are required.');
+      setError('Please provide a title and an image (upload or URL).');
       return;
     }
     try {
+      const numAlbumId = Number(albumId);
       const saved = await api.createPhoto({
-        albumId: Number(albumId),
+        albumId: isNaN(numAlbumId) ? albumId : numAlbumId,
         title: newTitle.trim(),
         url: newUrl.trim(),
         thumbnailUrl: newUrl.trim(),
@@ -52,6 +81,8 @@ export default function AlbumPhotos() {
       setPhotos([...photos, saved]);
       setNewTitle('');
       setNewUrl('');
+      setPreview('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setError('');
     } catch {
       setError('Failed to add photo.');
@@ -110,17 +141,83 @@ export default function AlbumPhotos() {
       {/* Add photo form */}
       <div className="card" style={{ margin: '16px 0' }}>
         <form className="form compact" onSubmit={handleAdd}>
-          <h3 style={{ margin: '0 0 10px' }}>Add Photo</h3>
-          <input
-            placeholder="Photo title"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-          />
-          <input
-            placeholder="Image URL (https://…)"
-            value={newUrl}
-            onChange={(e) => setNewUrl(e.target.value)}
-          />
+          <h3 style={{ margin: '0 0 12px' }}>Add Photo</h3>
+
+          <label>
+            Title
+            <input
+              placeholder="Photo title"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+            />
+          </label>
+
+          {/* Upload section */}
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <p className="muted" style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700 }}>
+                Upload image
+              </p>
+              <label className="upload-label">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  style={{ display: 'none' }}
+                />
+                <span className="btn ghost" style={{ cursor: 'pointer', display: 'inline-flex' }}
+                  onClick={() => fileInputRef.current?.click()}>
+                  📁 Choose file
+                </span>
+              </label>
+
+              <p className="muted" style={{ margin: '12px 0 6px', fontSize: 13, fontWeight: 700 }}>
+                Or paste URL
+              </p>
+              <input
+                type="text"
+                placeholder="https://…"
+                value={preview ? '' : newUrl}
+                onChange={(e) => {
+                  setNewUrl(e.target.value);
+                  setPreview('');
+                }}
+                disabled={!!preview}
+              />
+              {preview && (
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  style={{ marginTop: 6 }}
+                  onClick={clearFile}
+                >
+                  ✕ Remove uploaded file
+                </button>
+              )}
+            </div>
+
+            {/* Preview */}
+            {(preview || newUrl) && (
+              <div style={{ flexShrink: 0 }}>
+                <p className="muted" style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700 }}>Preview</p>
+                <img
+                  src={preview || newUrl}
+                  alt="preview"
+                  style={{
+                    width: 120,
+                    height: 90,
+                    objectFit: 'cover',
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    display: 'block',
+                  }}
+                  onError={(e) => { e.target.style.display = 'none'; }}
+                />
+              </div>
+            )}
+          </div>
+
           <div>
             <button className="btn primary" type="submit">
               Add Photo

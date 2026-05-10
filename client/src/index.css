@@ -145,6 +145,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--primary); box-sh
 /* ── Topbar h1 size for inner pages ─────────────────────── */
 .topbar h1 { font-size: 22px; }
 
+/* ── File upload label ───────────────────────────────────── */
+.upload-label { display: inline-block; cursor: pointer; }
+
 /* ── Scrollbar polish (webkit) ───────────────────────────── */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }

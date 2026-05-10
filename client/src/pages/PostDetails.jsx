@@ -45,8 +45,9 @@ export default function PostDetails() {
       return;
     }
     try {
+      const numPostId = Number(postId);
       const saved = await api.createComment({
-        postId: Number(postId),
+        postId: isNaN(numPostId) ? postId : numPostId,
         userId: user.id,
         name: commentName.trim(),
         email: user.email,

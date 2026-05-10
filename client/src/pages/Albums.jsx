@@ -47,8 +47,9 @@ export default function Albums() {
       return;
     }
     try {
+      const numId = Number(userId);
       const saved = await api.createAlbum({
-        userId: Number(userId),
+        userId: isNaN(numId) ? userId : numId,
         title: newTitle.trim(),
       });
       setAlbums([...albums, saved]);
