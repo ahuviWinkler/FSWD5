@@ -26,9 +26,7 @@ export default function Albums() {
       .finally(() => setLoading(false));
   }, [userId]);
 
-  if (!user) return <Navigate to="/login" />;
-  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
-
+  // Hooks must all come before conditional returns
   const visible = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     if (!term) return albums;
@@ -38,6 +36,9 @@ export default function Albums() {
         : a.title.toLowerCase().includes(term)
     );
   }, [albums, searchField, searchTerm]);
+
+  if (!user) return <Navigate to="/login" />;
+  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
   async function handleAdd(e) {
     e.preventDefault();

@@ -26,6 +26,26 @@ export default function Todos() {
       .finally(() => setLoading(false));
   }, [userId]);
 
+  // Hooks must all be declared before any conditional returns
+  const filtered = useMemo(() => {
+    return [...todos]
+      .filter((t) => (searchId ? String(t.id) === String(searchId) : true))
+      .filter((t) => t.title.toLowerCase().includes(searchText.toLowerCase()))
+      .filter((t) => {
+        if (searchStatus === 'completed') return t.completed;
+        if (searchStatus === 'active') return !t.completed;
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'id') return a.id - b.id;
+        if (sortBy === 'title') return a.title.localeCompare(b.title);
+        if (sortBy === 'completed') return Number(b.completed) - Number(a.completed);
+        return 0;
+      });
+  }, [todos, searchId, searchText, searchStatus, sortBy]);
+
+  const doneCount = todos.filter((t) => t.completed).length;
+
   if (!user) return <Navigate to="/login" />;
   if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
@@ -78,25 +98,6 @@ export default function Todos() {
       setError('Failed to delete todo.');
     }
   }
-
-  const filtered = useMemo(() => {
-    return [...todos]
-      .filter((t) => (searchId ? String(t.id) === String(searchId) : true))
-      .filter((t) => t.title.toLowerCase().includes(searchText.toLowerCase()))
-      .filter((t) => {
-        if (searchStatus === 'completed') return t.completed;
-        if (searchStatus === 'active') return !t.completed;
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'id') return a.id - b.id;
-        if (sortBy === 'title') return a.title.localeCompare(b.title);
-        if (sortBy === 'completed') return Number(b.completed) - Number(a.completed);
-        return 0;
-      });
-  }, [todos, searchId, searchText, searchStatus, sortBy]);
-
-  const doneCount = todos.filter((t) => t.completed).length;
 
   return (
     <div className="app-shell narrow">

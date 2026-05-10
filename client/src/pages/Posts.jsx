@@ -29,9 +29,7 @@ export default function Posts() {
       .finally(() => setLoading(false));
   }, [userId]);
 
-  if (!user) return <Navigate to="/login" />;
-  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
-
+  // All hooks must be declared before any conditional returns
   const selectedPost = posts.find((p) => p.id === selectedId) || null;
 
   const visible = useMemo(() => {
@@ -43,6 +41,9 @@ export default function Posts() {
         : p.title.toLowerCase().includes(term)
     );
   }, [posts, searchField, searchTerm]);
+
+  if (!user) return <Navigate to="/login" />;
+  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
   async function handleAdd(e) {
     e.preventDefault();

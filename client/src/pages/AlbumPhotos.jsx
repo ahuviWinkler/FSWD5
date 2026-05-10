@@ -27,13 +27,14 @@ export default function AlbumPhotos() {
       .finally(() => setLoading(false));
   }, [albumId]);
 
-  if (!user) return <Navigate to="/login" />;
-  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
-
+  // Hooks must all come before conditional returns
   const visible = useMemo(
     () => photos.slice(0, visibleCount),
     [photos, visibleCount]
   );
+
+  if (!user) return <Navigate to="/login" />;
+  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
   async function handleAdd(e) {
     e.preventDefault();
