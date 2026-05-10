@@ -1,214 +1,250 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Navigate } from 'react-router-dom';
+import * as api from '../services/api';
 
-function PostDetails() {
+function avatarInitials(name) {
+  if (!name) return '?';
+  return name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+}
+
+export default function PostDetails() {
   const { userId, postId } = useParams();
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('loggedUser'));
 
   const [post, setPost] = useState(null);
   const [comments, setComments] = useState([]);
-  const [newCommentName, setNewCommentName] = useState('');
-  const [newCommentBody, setNewCommentBody] = useState('');
+  const [commentName, setCommentName] = useState('');
+  const [commentBody, setCommentBody] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editBody, setEditBody] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    async function fetchData() {
-      try {
-        setError('');
-
-        const postRes = await fetch(`http://localhost:3001/posts/${postId}`);
-        const postData = await postRes.json();
-
-        const commentsRes = await fetch(`http://localhost:3001/comments?postId=${postId}`);
-        const commentsData = await commentsRes.json();
-
+    setLoading(true);
+    setError('');
+    Promise.all([api.getPost(postId), api.getCommentsByPost(postId)])
+      .then(([postData, commentsData]) => {
         setPost(postData);
         setComments(commentsData);
-      } catch {
-        setError('שגיאה בטעינת הפוסט או התגובות');
-      }
-    }
-
-    fetchData();
+      })
+      .catch(() => setError('Failed to load post.'))
+      .finally(() => setLoading(false));
   }, [postId]);
 
   if (!user) return <Navigate to="/login" />;
+  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
-  if (String(user.id) !== String(userId)) {
-    return <Navigate to="/home" />;
-  }
+  const myInitials = avatarInitials(user.name);
 
   async function handleAddComment(e) {
     e.preventDefault();
-
-    if (!newCommentName.trim() || !newCommentBody.trim()) {
-      setError('יש למלא כותרת ותוכן לתגובה');
+    if (!commentName.trim() || !commentBody.trim()) {
+      setError('Please fill in all comment fields.');
       return;
     }
-
     try {
-      const newComment = {
-        postId: isNaN(Number(postId)) ? postId : Number(postId),
-        name: newCommentName.trim(),
+      const saved = await api.createComment({
+        postId: Number(postId),
+        userId: user.id,
+        name: commentName.trim(),
         email: user.email,
-        body: newCommentBody.trim()
-      };
-
-      const res = await fetch('http://localhost:3001/comments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newComment)
+        body: commentBody.trim(),
       });
-
-      const savedComment = await res.json();
-
-      setComments([...comments, savedComment]);
-      setNewCommentName('');
-      setNewCommentBody('');
+      setComments([...comments, saved]);
+      setCommentName('');
+      setCommentBody('');
       setError('');
     } catch {
-      setError('שגיאה בהוספת תגובה');
+      setError('Failed to add comment.');
     }
   }
 
   async function handleDeleteComment(comment) {
-    if (comment.email !== user.email) {
-      setError('אפשר למחוק רק תגובה ששייכת למשתמש הפעיל');
-      return;
-    }
-
+    if (comment.email !== user.email) return;
     try {
-      await fetch(`http://localhost:3001/comments/${comment.id}`, {
-        method: 'DELETE'
-      });
-
+      await api.deleteComment(comment.id);
       setComments(comments.filter((c) => c.id !== comment.id));
     } catch {
-      setError('שגיאה במחיקת תגובה');
+      setError('Failed to delete comment.');
     }
-  }
-
-  function startEdit(comment) {
-    if (comment.email !== user.email) {
-      setError('אפשר לערוך רק תגובה ששייכת למשתמש הפעיל');
-      return;
-    }
-
-    setEditingId(comment.id);
-    setEditBody(comment.body);
   }
 
   async function handleSaveEdit(comment) {
     if (!editBody.trim()) {
-      setError('תגובה לא יכולה להיות ריקה');
+      setError('Comment cannot be empty.');
       return;
     }
-
     try {
-      const updatedComment = { ...comment, body: editBody.trim() };
-
-      const res = await fetch(`http://localhost:3001/comments/${comment.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedComment)
+      const updated = await api.updateComment(comment.id, {
+        ...comment,
+        body: editBody.trim(),
       });
-
-      const saved = await res.json();
-
-      setComments(comments.map((c) => (c.id === saved.id ? saved : c)));
+      setComments(comments.map((c) => (c.id === updated.id ? updated : c)));
       setEditingId(null);
       setEditBody('');
+      setError('');
     } catch {
-      setError('שגיאה בעדכון תגובה');
+      setError('Failed to update comment.');
     }
   }
 
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-      <button onClick={() => navigate(`/users/${user.id}/posts`)}>
-        ← Back to Posts
-      </button>
+    <div className="app-shell narrow">
+      {/* Header */}
+      <div className="topbar">
+        <div className="actions">
+          <button
+            className="btn ghost"
+            onClick={() => navigate(`/users/${user.id}/posts`)}
+          >
+            ← Posts
+          </button>
+          <h1 style={{ margin: 0 }}>Post</h1>
+        </div>
+        <span className="muted" style={{ fontSize: 14 }}>
+          {comments.length} comment{comments.length !== 1 ? 's' : ''}
+        </span>
+      </div>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && <p className="error" style={{ margin: '12px 0' }}>{error}</p>}
+      {loading && <p className="empty">Loading…</p>}
 
+      {/* Post hero */}
       {post && (
-        <section style={{ border: '2px solid #333', padding: '15px', marginTop: '20px' }}>
-          <h1>Post #{post.id}</h1>
-          <h2>{post.title}</h2>
-          <p>{post.body}</p>
-        </section>
+        <div className="hero-card post-hero">
+          <span className="id-badge">#{post.id}</span>
+          <h2 style={{ margin: '10px 0 8px' }}>{post.title}</h2>
+          <p style={{ lineHeight: 1.8, color: 'var(--muted)', margin: 0 }}>
+            {post.body}
+          </p>
+        </div>
       )}
 
-      <section style={{ marginTop: '30px' }}>
-        <h2>Comments</h2>
+      {/* Comments section */}
+      <section>
+        <h2 style={{ margin: '24px 0 12px' }}>
+          Comments ({comments.length})
+        </h2>
 
-        <form onSubmit={handleAddComment}>
-          <input
-            placeholder="Comment title"
-            value={newCommentName}
-            onChange={(e) => setNewCommentName(e.target.value)}
-          />
-
-          <br />
-
-          <textarea
-            placeholder="Comment body"
-            value={newCommentBody}
-            onChange={(e) => setNewCommentBody(e.target.value)}
-          />
-
-          <br />
-
-          <button type="submit">Add Comment</button>
-        </form>
-
-        {comments.map((comment) => (
-          <div
-            key={comment.id}
-            style={{
-              border: '1px solid #ccc',
-              padding: '12px',
-              marginBottom: '10px',
-              background: comment.email === user.email ? '#e8f5e9' : 'white'
-            }}
-          >
-            <h4>{comment.name}</h4>
-            <p><strong>Email:</strong> {comment.email}</p>
-
-            {editingId === comment.id ? (
-              <>
-                <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} />
-                <br />
-                <button onClick={() => handleSaveEdit(comment)}>Save</button>
-                <button onClick={() => setEditingId(null)}>Cancel</button>
-              </>
-            ) : (
-              <>
-                <p>{comment.body}</p>
-
-                {comment.email === user.email && (
-                  <>
-                    <button onClick={() => startEdit(comment)}>Edit</button>
-                    <button
-                      onClick={() => handleDeleteComment(comment)}
-                      style={{ marginLeft: '8px', background: 'red', color: 'white' }}
-                    >
-                      Delete
-                    </button>
-                  </>
-                )}
-              </>
-            )}
+        {/* Add comment composer */}
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <div className="avatar-sm">{myInitials}</div>
+            <form
+              className="form compact"
+              onSubmit={handleAddComment}
+              style={{ flex: 1 }}
+            >
+              <input
+                placeholder="Comment title"
+                value={commentName}
+                onChange={(e) => setCommentName(e.target.value)}
+              />
+              <textarea
+                placeholder="Write a comment…"
+                value={commentBody}
+                onChange={(e) => setCommentBody(e.target.value)}
+                style={{ minHeight: 72 }}
+              />
+              <div>
+                <button className="btn primary small" type="submit">
+                  Post comment
+                </button>
+              </div>
+            </form>
           </div>
-        ))}
+        </div>
 
-        {comments.length === 0 && <p>No comments found.</p>}
+        {/* Comment list */}
+        <div className="list">
+          {!loading && comments.length === 0 && (
+            <p className="empty">No comments yet. Be the first!</p>
+          )}
+          {comments.map((comment) => {
+            const isOwn = comment.email === user.email;
+            const cInitials = avatarInitials(comment.name);
+            return (
+              <div
+                key={comment.id}
+                className={`comment-card${isOwn ? ' mine' : ''}`}
+              >
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <div className="avatar-sm" style={{ fontSize: 11 }}>
+                    {cInitials}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 4,
+                      }}
+                    >
+                      <strong>{comment.name}</strong>
+                      <span className="muted" style={{ fontSize: 12 }}>
+                        {comment.email}
+                      </span>
+                    </div>
+
+                    {editingId === comment.id ? (
+                      <div className="form compact" style={{ marginTop: 8 }}>
+                        <textarea
+                          value={editBody}
+                          onChange={(e) => setEditBody(e.target.value)}
+                          style={{ minHeight: 72 }}
+                        />
+                        <div className="actions">
+                          <button
+                            className="btn primary small"
+                            onClick={() => handleSaveEdit(comment)}
+                          >
+                            Save
+                          </button>
+                          <button
+                            className="btn ghost small"
+                            onClick={() => setEditingId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <p style={{ margin: '6px 0', lineHeight: 1.6 }}>
+                          {comment.body}
+                        </p>
+                        {isOwn && (
+                          <div className="actions" style={{ marginTop: 6 }}>
+                            <button
+                              className="btn ghost small"
+                              onClick={() => {
+                                setEditingId(comment.id);
+                                setEditBody(comment.body);
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="btn danger small"
+                              onClick={() => handleDeleteComment(comment)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </section>
     </div>
   );
 }
-
-export default PostDetails;

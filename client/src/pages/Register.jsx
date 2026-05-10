@@ -1,159 +1,169 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { getUsersByUsername, createUser } from '../services/api';
 
-function Register() {
+export default function Register() {
   const [step, setStep] = useState(1);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [passwordVerify, setPasswordVerify] = useState('');
-  const [error, setError] = useState('');
-
+  const [confirm, setConfirm] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [website, setWebsite] = useState('');
-
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleStep1 = async (e) => {
+  async function handleStep1(e) {
     e.preventDefault();
     setError('');
-
-    if (password !== passwordVerify) {
-      setError('הסיסמאות אינן תואמות');
+    if (password !== confirm) {
+      setError('Passwords do not match.');
       return;
     }
-
-    const res = await fetch(`http://localhost:3001/users?username=${username}`);
-    const users = await res.json();
-
-    if (users.length > 0) {
-      setError('שם המשתמש כבר קיים במערכת');
-      return;
+    setLoading(true);
+    try {
+      const users = await getUsersByUsername(username);
+      if (users.length > 0) {
+        setError('Username already taken. Please choose another.');
+        return;
+      }
+      setStep(2);
+    } catch {
+      setError('Could not connect to server. Please try again.');
+    } finally {
+      setLoading(false);
     }
+  }
 
-    setStep(2);
-  };
-
-  const handleStep2 = async (e) => {
+  async function handleStep2(e) {
     e.preventDefault();
     setError('');
-
-    if (!name || !email) {
-      setError('שם ואימייל הם שדות חובה');
+    if (!name.trim() || !email.trim()) {
+      setError('Name and email are required.');
       return;
     }
-
-   const newUser = {
-  username,
-  password,
-  name,
-  email,
-  phone,
-  website
-};
-
-    const res = await fetch('http://localhost:3001/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newUser)
-    });
-
-    const savedUser = await res.json();
-    localStorage.setItem('loggedUser', JSON.stringify(savedUser));
-    navigate('/home');
-  };
+    setLoading(true);
+    try {
+      const newUser = {
+        username,
+        password,
+        name: name.trim(),
+        email: email.trim(),
+        phone,
+        website,
+      };
+      const saved = await createUser(newUser);
+      localStorage.setItem('loggedUser', JSON.stringify(saved));
+      navigate('/home');
+    } catch {
+      setError('Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   if (step === 1) {
     return (
-      <div style={{ maxWidth: '400px', margin: '100px auto', textAlign: 'center' }}>
-        <h1>Register</h1>
-        <form onSubmit={handleStep1}>
-          <div style={{ marginBottom: '10px' }}>
-            <input
-              type="text"
-              placeholder="Username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              style={{ padding: '8px', width: '100%' }}
-              required
-            />
-          </div>
-          <div style={{ marginBottom: '10px' }}>
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={{ padding: '8px', width: '100%' }}
-              required
-            />
-          </div>
-          <div style={{ marginBottom: '10px' }}>
-            <input
-              type="password"
-              placeholder="Verify Password"
-              value={passwordVerify}
-              onChange={(e) => setPasswordVerify(e.target.value)}
-              style={{ padding: '8px', width: '100%' }}
-              required
-            />
-          </div>
-          {error && <p style={{ color: 'red' }}>{error}</p>}
-          <button type="submit" style={{ padding: '8px 20px' }}>המשך</button>
-        </form>
-        <p>כבר יש לך חשבון? <Link to="/login">התחבר כאן</Link></p>
+      <div className="auth-page">
+        <div className="auth-card">
+          <p className="eyebrow">Step 1 of 2</p>
+          <h1>Create account</h1>
+          <form className="form" onSubmit={handleStep1}>
+            <label>
+              Username
+              <input
+                type="text"
+                placeholder="Choose a username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Password
+              <input
+                type="password"
+                placeholder="Choose a password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Confirm password
+              <input
+                type="password"
+                placeholder="Repeat your password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                required
+              />
+            </label>
+            {error && <p className="error">{error}</p>}
+            <button className="btn primary full" type="submit" disabled={loading}>
+              {loading ? 'Checking…' : 'Continue →'}
+            </button>
+          </form>
+          <p className="auth-link">
+            Already have an account? <Link to="/login">Sign in</Link>
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: '400px', margin: '100px auto', textAlign: 'center' }}>
-      <h1>השלמת פרטים</h1>
-      <form onSubmit={handleStep2}>
-        <div style={{ marginBottom: '10px' }}>
-          <input
-            type="text"
-            placeholder="שם מלא *"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={{ padding: '8px', width: '100%' }}
-            required
-          />
-        </div>
-        <div style={{ marginBottom: '10px' }}>
-          <input
-            type="email"
-            placeholder="אימייל *"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{ padding: '8px', width: '100%' }}
-            required
-          />
-        </div>
-        <div style={{ marginBottom: '10px' }}>
-          <input
-            type="text"
-            placeholder="טלפון"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            style={{ padding: '8px', width: '100%' }}
-          />
-        </div>
-        <div style={{ marginBottom: '10px' }}>
-          <input
-            type="text"
-            placeholder="אתר אינטרנט"
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
-            style={{ padding: '8px', width: '100%' }}
-          />
-        </div>
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-        <button type="submit" style={{ padding: '8px 20px' }}>סיום הרשמה</button>
-      </form>
+    <div className="auth-page">
+      <div className="auth-card">
+        <p className="eyebrow">Step 2 of 2</p>
+        <h1>Your profile</h1>
+        <form className="form" onSubmit={handleStep2}>
+          <label>
+            Full name *
+            <input
+              type="text"
+              placeholder="Your full name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Email *
+            <input
+              type="email"
+              placeholder="your@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Phone
+            <input
+              type="text"
+              placeholder="Phone number (optional)"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </label>
+          <label>
+            Website
+            <input
+              type="text"
+              placeholder="Website (optional)"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button className="btn primary full" type="submit" disabled={loading}>
+            {loading ? 'Creating account…' : 'Finish registration'}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
-
-export default Register;

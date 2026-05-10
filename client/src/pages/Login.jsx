@@ -1,61 +1,68 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { getUsersByUsername } from '../services/api';
 
-function Login() {
+export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-
+    setLoading(true);
     try {
-      const res = await fetch(`http://localhost:3001/users?username=${username}`);
-      const users = await res.json();
-
-      if (users.length === 0 || users[0].password !== password) {
-        setError('שם משתמש או סיסמה שגויים');
+      const users = await getUsersByUsername(username);
+      if (!users.length || users[0].password !== password) {
+        setError('Incorrect username or password.');
         return;
       }
-
       localStorage.setItem('loggedUser', JSON.stringify(users[0]));
       navigate('/home');
-
-    } catch (err) {
-      setError('שגיאה בהתחברות לשרת');
+    } catch {
+      setError('Could not connect to server. Please try again.');
+    } finally {
+      setLoading(false);
     }
-  };
+  }
 
   return (
-    <div style={{ maxWidth: '400px', margin: '100px auto', textAlign: 'center' }}>
-      <h1>Login</h1>
-      <form onSubmit={handleLogin}>
-        <div style={{ marginBottom: '10px' }}>
-          <input
-            type="text"
-            placeholder="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            style={{ padding: '8px', width: '100%' }}
-          />
-        </div>
-        <div style={{ marginBottom: '10px' }}>
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={{ padding: '8px', width: '100%' }}
-          />
-        </div>
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-        <button type="submit" style={{ padding: '8px 20px' }}>כניסה</button>
-      </form>
-      <p>אין לך חשבון? <Link to="/register">הרשם כאן</Link></p>
+    <div className="auth-page">
+      <div className="auth-card">
+        <p className="eyebrow">Welcome back</p>
+        <h1>Sign in</h1>
+        <form className="form" onSubmit={handleSubmit}>
+          <label>
+            Username
+            <input
+              type="text"
+              placeholder="Your username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              placeholder="Your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button className="btn primary full" type="submit" disabled={loading}>
+            {loading ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+        <p className="auth-link">
+          No account? <Link to="/register">Create one</Link>
+        </p>
+      </div>
     </div>
   );
 }
-
-export default Login;

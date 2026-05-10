@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Navigate } from 'react-router-dom';
+import * as api from '../services/api';
 
-function AlbumPhotos() {
+export default function AlbumPhotos() {
   const { userId, albumId } = useParams();
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('loggedUser'));
@@ -13,201 +14,206 @@ function AlbumPhotos() {
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editUrl, setEditUrl] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const visiblePhotos = useMemo(() => {
-    return photos.slice(0, visibleCount);
-  }, [photos, visibleCount]);
-
   useEffect(() => {
-    async function fetchPhotos() {
-      try {
-        setError('');
-
-        const res = await fetch(`http://localhost:3001/photos?albumId=${albumId}`);
-        if (!res.ok) throw new Error();
-
-        const data = await res.json();
-        setPhotos(data);
-      } catch {
-        setError('שגיאה בטעינת התמונות');
-      }
-    }
-
-    fetchPhotos();
+    setLoading(true);
+    setError('');
+    api
+      .getPhotosByAlbum(albumId)
+      .then((data) => setPhotos(data))
+      .catch(() => setError('Failed to load photos.'))
+      .finally(() => setLoading(false));
   }, [albumId]);
 
   if (!user) return <Navigate to="/login" />;
+  if (String(user.id) !== String(userId)) return <Navigate to="/home" />;
 
-  if (String(user.id) !== String(userId)) {
-    return <Navigate to="/home" />;
-  }
+  const visible = useMemo(
+    () => photos.slice(0, visibleCount),
+    [photos, visibleCount]
+  );
 
-  async function handleAddPhoto(e) {
+  async function handleAdd(e) {
     e.preventDefault();
-
     if (!newTitle.trim() || !newUrl.trim()) {
-      setError('יש למלא כותרת וקישור לתמונה');
+      setError('Title and URL are required.');
       return;
     }
-
     try {
-      const newPhoto = {
-        albumId: isNaN(Number(albumId)) ? albumId : Number(albumId),
+      const saved = await api.createPhoto({
+        albumId: Number(albumId),
         title: newTitle.trim(),
         url: newUrl.trim(),
-        thumbnailUrl: newUrl.trim()
-      };
-
-      const res = await fetch('http://localhost:3001/photos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newPhoto)
+        thumbnailUrl: newUrl.trim(),
       });
-
-      if (!res.ok) throw new Error();
-
-      const savedPhoto = await res.json();
-      setPhotos([...photos, savedPhoto]);
+      setPhotos([...photos, saved]);
       setNewTitle('');
       setNewUrl('');
       setError('');
     } catch {
-      setError('שגיאה בהוספת תמונה');
+      setError('Failed to add photo.');
     }
   }
 
-  async function handleDeletePhoto(id) {
+  async function handleDelete(id) {
     try {
-      const res = await fetch(`http://localhost:3001/photos/${id}`, {
-        method: 'DELETE'
-      });
-
-      if (!res.ok) throw new Error();
-
-      setPhotos(photos.filter((photo) => photo.id !== id));
+      await api.deletePhoto(id);
+      setPhotos(photos.filter((p) => p.id !== id));
     } catch {
-      setError('שגיאה במחיקת תמונה');
+      setError('Failed to delete photo.');
     }
-  }
-
-  function startEdit(photo) {
-    setEditingId(photo.id);
-    setEditTitle(photo.title);
-    setEditUrl(photo.url);
   }
 
   async function handleSaveEdit(photo) {
     if (!editTitle.trim() || !editUrl.trim()) {
-      setError('כותרת וקישור לא יכולים להיות ריקים');
+      setError('Title and URL cannot be empty.');
       return;
     }
-
     try {
-      const updatedPhoto = {
+      const updated = await api.updatePhoto(photo.id, {
         ...photo,
         title: editTitle.trim(),
         url: editUrl.trim(),
-        thumbnailUrl: editUrl.trim()
-      };
-
-      const res = await fetch(`http://localhost:3001/photos/${photo.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedPhoto)
+        thumbnailUrl: editUrl.trim(),
       });
-
-      if (!res.ok) throw new Error();
-
-      const saved = await res.json();
-      setPhotos(photos.map((p) => (p.id === saved.id ? saved : p)));
+      setPhotos(photos.map((p) => (p.id === updated.id ? updated : p)));
       setEditingId(null);
-      setEditTitle('');
-      setEditUrl('');
       setError('');
     } catch {
-      setError('שגיאה בעדכון תמונה');
+      setError('Failed to update photo.');
     }
   }
 
   return (
-    <main style={{ padding: '20px', maxWidth: '1000px', margin: '0 auto' }}>
-      <button onClick={() => navigate(`/users/${user.id}/albums`)}>
-        ← Back to Albums
-      </button>
-
-      <h1>Album #{albumId} Photos</h1>
-
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-
-      <form onSubmit={handleAddPhoto} style={{ marginTop: '20px', marginBottom: '20px' }}>
-        <h3>Add Photo</h3>
-
-        <input
-          placeholder="Photo title"
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-        />
-
-        <input
-          placeholder="Image URL"
-          value={newUrl}
-          onChange={(e) => setNewUrl(e.target.value)}
-          style={{ marginLeft: '8px', width: '350px' }}
-        />
-
-        <button type="submit" style={{ marginLeft: '8px' }}>Add Photo</button>
-      </form>
-
-      <section style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-        gap: '15px'
-      }}>
-        {visiblePhotos.map((photo) => (
-          <div key={photo.id} style={{ border: '1px solid #ccc', padding: '10px' }}>
-            <img
-              src={photo.thumbnailUrl || photo.url}
-              alt={photo.title}
-              style={{ width: '100%', height: '150px', objectFit: 'cover' }}
-            />
-
-            <p><strong>#{photo.id}</strong></p>
-
-            {editingId === photo.id ? (
-              <>
-                <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
-                <input value={editUrl} onChange={(e) => setEditUrl(e.target.value)} />
-                <button onClick={() => handleSaveEdit(photo)}>Save</button>
-                <button onClick={() => setEditingId(null)}>Cancel</button>
-              </>
-            ) : (
-              <>
-                <p>{photo.title}</p>
-                <button onClick={() => startEdit(photo)}>Edit</button>
-                <button
-                  onClick={() => handleDeletePhoto(photo.id)}
-                  style={{ marginLeft: '6px', background: 'red', color: 'white' }}
-                >
-                  Delete
-                </button>
-              </>
-            )}
-          </div>
-        ))}
-      </section>
-
-      {visibleCount < photos.length && (
-        <div style={{ textAlign: 'center', marginTop: '20px' }}>
-          <button onClick={() => setVisibleCount(visibleCount + 6)}>
-            Load More
+    <div className="app-shell">
+      {/* Header */}
+      <div className="topbar">
+        <div className="actions">
+          <button
+            className="btn ghost"
+            onClick={() => navigate(`/users/${user.id}/albums`)}
+          >
+            ← Albums
           </button>
+          <h1 style={{ margin: 0 }}>Album #{albumId}</h1>
         </div>
-      )}
+        <span className="muted" style={{ fontSize: 14 }}>
+          {photos.length} photo{photos.length !== 1 ? 's' : ''}
+        </span>
+      </div>
 
-      {photos.length === 0 && <p>No photos found.</p>}
-    </main>
+      {error && <p className="error" style={{ margin: '12px 0' }}>{error}</p>}
+
+      {/* Add photo form */}
+      <div className="card" style={{ margin: '16px 0' }}>
+        <form className="form compact" onSubmit={handleAdd}>
+          <h3 style={{ margin: '0 0 10px' }}>Add Photo</h3>
+          <input
+            placeholder="Photo title"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+          />
+          <input
+            placeholder="Image URL (https://…)"
+            value={newUrl}
+            onChange={(e) => setNewUrl(e.target.value)}
+          />
+          <div>
+            <button className="btn primary" type="submit">
+              Add Photo
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Photo grid */}
+      {loading ? (
+        <p className="empty">Loading photos…</p>
+      ) : (
+        <>
+          <div className="photo-grid">
+            {visible.map((photo) => (
+              <div key={photo.id} className="photo-card">
+                <img
+                  src={photo.thumbnailUrl || photo.url}
+                  alt={photo.title}
+                  onError={(e) => {
+                    e.target.src =
+                      'https://placehold.co/230x172/e2e8f0/94a3b8?text=Photo';
+                  }}
+                />
+                {editingId === photo.id ? (
+                  <div className="form compact">
+                    <input
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      placeholder="Title"
+                    />
+                    <input
+                      value={editUrl}
+                      onChange={(e) => setEditUrl(e.target.value)}
+                      placeholder="Image URL"
+                    />
+                    <div className="actions">
+                      <button
+                        className="btn primary small"
+                        onClick={() => handleSaveEdit(photo)}
+                      >
+                        Save
+                      </button>
+                      <button
+                        className="btn ghost small"
+                        onClick={() => setEditingId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <h3>{photo.title}</h3>
+                    <div className="actions" style={{ marginTop: 8 }}>
+                      <button
+                        className="btn ghost small"
+                        onClick={() => {
+                          setEditingId(photo.id);
+                          setEditTitle(photo.title);
+                          setEditUrl(photo.url);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="btn danger small"
+                        onClick={() => handleDelete(photo.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {visible.length === 0 && (
+            <p className="empty">No photos yet. Add one above!</p>
+          )}
+
+          {visibleCount < photos.length && (
+            <div className="center">
+              <button
+                className="btn ghost"
+                onClick={() => setVisibleCount((c) => c + 6)}
+              >
+                Load more ({photos.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
-
-export default AlbumPhotos;
