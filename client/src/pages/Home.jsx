@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 function initials(name) {
   if (!name) return '?';
@@ -9,12 +9,13 @@ function initials(name) {
 export default function Home() {
   const user = JSON.parse(localStorage.getItem('loggedUser'));
   const [showInfo, setShowInfo] = useState(false);
+  const navigate = useNavigate();
 
   if (!user) return <Navigate to="/login" />;
 
   function handleLogout() {
     localStorage.removeItem('loggedUser');
-    window.location.href = '/login';
+    navigate('/login', {  replace: true });
   }
 
   const av = initials(user.name);

@@ -48,8 +48,16 @@ export const createAlbum = (a) => post('/albums', a);
 export const updateAlbum = (id, a) => put(`/albums/${id}`, a);
 export const deleteAlbum = (id) => del(`/albums/${id}`);
 
+
 // Photos
 export const getPhotosByAlbum = (albumId) => request(`/photos?albumId=${albumId}`);
 export const createPhoto = (p) => post('/photos', p);
 export const updatePhoto = (id, p) => put(`/photos/${id}`, p);
 export const deletePhoto = (id) => del(`/photos/${id}`);
+export const getPhotosByAlbumPage = async (albumId, page = 1, limit = 6) => {
+  const result = await request(
+    `/photos?albumId=${encodeURIComponent(albumId)}&_page=${page}&_per_page=${limit}`
+  );
+
+  return Array.isArray(result) ? result : result.data || [];
+};

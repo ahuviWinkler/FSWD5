@@ -68,13 +68,25 @@ export default function Posts() {
   }
 
   async function handleDelete(id) {
-    try {
-      await api.deletePost(id);
-      setPosts(posts.filter((p) => p.id !== id));
-      if (selectedId === id) setSelectedId(null);
-    } catch {
-      setError('Failed to delete post.');
+     setError('');
+
+  try {
+    const comments = await api.getCommentsByPost(id);
+
+    await Promise.all(
+      comments.map((comment) => api.deleteComment(comment.id))
+    );
+
+    await api.deletePost(id);
+
+    setPosts(posts.filter((post) => post.id !== id));
+
+    if (selectedId === id) {
+      setSelectedId(null);
     }
+  } catch {
+    setError('Failed to delete post.');
+  }
   }
 
   function startEdit(post) {

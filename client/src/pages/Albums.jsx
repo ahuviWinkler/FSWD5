@@ -62,11 +62,19 @@ export default function Albums() {
 
   async function handleDelete(id) {
     try {
-      await api.deleteAlbum(id);
-      setAlbums(albums.filter((a) => a.id !== id));
-    } catch {
-      setError('Failed to delete album.');
-    }
+    const photos = await api.getPhotosByAlbum(id);
+
+    await Promise.all(
+      photos.map((photo) => api.deletePhoto(photo.id))
+    );
+
+    await api.deleteAlbum(id);
+
+    setAlbums(albums.filter((album) => album.id !== id));
+    setError('');
+  } catch {
+    setError('Failed to delete album.');
+  }
   }
 
   async function handleSaveEdit(album) {
