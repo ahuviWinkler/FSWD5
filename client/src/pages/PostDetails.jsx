@@ -115,7 +115,7 @@ export default function PostDetails() {
       {/* Post hero */}
       {post && (
         <div className="hero-card post-hero">
-          <span className="id-badge">#{post.id}</span>
+          <span className="id-badge">#{post.title}</span>
           <h2 style={{ margin: '10px 0 8px' }}>{post.title}</h2>
           <p style={{ lineHeight: 1.8, color: 'var(--muted)', margin: 0 }}>
             {post.body}

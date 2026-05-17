@@ -47,7 +47,7 @@ export const getAlbumsByUser = (userId) => request(`/albums?userId=${userId}`);
 export const createAlbum = (a) => post('/albums', a);
 export const updateAlbum = (id, a) => put(`/albums/${id}`, a);
 export const deleteAlbum = (id) => del(`/albums/${id}`);
-
+export const getAlbum = (id) => request(`/albums/${id}`);
 
 // Photos
 export const getPhotosByAlbum = (albumId) => request(`/photos?albumId=${albumId}`);

@@ -22,6 +22,7 @@ export default function AlbumPhotos() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [album, setAlbum] = useState(null);
 
   useEffect(() => {
     async function loadFirstPage() {
@@ -52,10 +53,15 @@ export default function AlbumPhotos() {
     setError('');
 
     try {
-      const data = await api.getPhotosByAlbumPage(albumId, start, PAGE_SIZE);
-      setPhotos((prev) => [...prev, ...data]);
-      setStart((prev) => prev + 1);
-      setHasMore(data.length === PAGE_SIZE);
+      const [albumData, photosData] = await Promise.all([
+      api.getAlbum(albumId),
+      api.getPhotosByAlbumPage(albumId, 1, PAGE_SIZE),
+    ]);
+
+    setAlbum(albumData);
+    setPhotos(photosData);
+    setStart(2);
+    setHasMore(photosData.length === PAGE_SIZE);
     } catch (err) {
       console.error(err);
       setError('Failed to load more photos.');
@@ -148,7 +154,7 @@ export default function AlbumPhotos() {
             ← Albums
           </button>
 
-          <h1 style={{ margin: 0 }}>Album #{albumId}</h1>
+          <h1 style={{ margin: 0 }}>{album?.title || 'Album'}</h1>
         </div>
 
         <span className="muted" style={{ fontSize: 14 }}>

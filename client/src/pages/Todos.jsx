@@ -164,7 +164,7 @@ export default function Todos() {
         <div className="list">
           {filtered.map((todo) => (
             <div key={todo.id} className={`todo-row${todo.completed ? ' done' : ''}`}>
-              <span className="id-badge">#{todo.id}</span>
+              <span className="id-badge">#{todo.title}</span>
               <input
                 type="checkbox"
                 checked={todo.completed}

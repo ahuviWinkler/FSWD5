@@ -221,7 +221,7 @@ export default function Posts() {
                   }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <span className="id-badge">#{post.id}</span>
+                    <span className="id-badge">#{post.title}</span>
                     <h3 style={{ margin: '8px 0 4px' }}>{post.title}</h3>
                     <p
                       className="muted"

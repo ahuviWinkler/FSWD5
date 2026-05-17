@@ -172,7 +172,7 @@ export default function Albums() {
                 </div>
               ) : (
                 <>
-                  <span className="id-badge">#{album.id}</span>
+                  <span className="id-badge">#{album.title}</span>
                   <h3 style={{ margin: '10px 0 8px', lineHeight: 1.35 }}>
                     {album.title}
                   </h3>
